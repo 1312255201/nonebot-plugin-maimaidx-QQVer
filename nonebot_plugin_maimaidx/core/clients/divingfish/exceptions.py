@@ -25,6 +25,10 @@ class DivingFishNotAuthorizedError(PlayerDataError):
     """用户未授权BOT访问水鱼查分器数据"""
 
 
+class DivingFishRecordsAccessDeniedError(HTTPError):
+    """查分接口拒绝访问"""
+
+
 class DivingFishTooManyRequestsError(HTTPError):
     """请求次数超出配额"""
 

@@ -29,7 +29,7 @@ class PlayerBest50(ScoreBaseImage):
             self.theme = Theme.PRISM_PLUS
         else:
             self.service = user.service
-            self.qqid = user.qqid
+            self.qqid = user.qqid if isinstance(user.qqid, int) else None
             self.theme = user.theme
 
         path = pic_dir / self.theme.value / "b50.png"
@@ -124,8 +124,10 @@ class PlayerBest50(ScoreBaseImage):
             plate_path = pic_dir / "UI_Plate_550101.png"
         elif isinstance(self.player.name_plate, Collection):
             plate_path = await self._fetch_image("plate", self.player.name_plate.id)
-        else:
+        elif not any(char in self.player.name_plate for char in "/\\:"):
             plate_path = plate_version_dir / f"{self.player.name_plate}.png"
+        else:
+            plate_path = pic_dir / "UI_Plate_550101.png"
         self._im.alpha_composite(Image.open(plate_path).resize((800, 130)), (300, 60))
 
         # icon

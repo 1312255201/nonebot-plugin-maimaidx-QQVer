@@ -39,7 +39,7 @@ class OAuth2(ApiClient):
         self.redirect_uri = lxnsconfig.redirect_uri
         self.token: OAuth2Token | BaseToken | None = None
 
-    async def fetch_token(self, code: str) -> OAuth2Token:
+    async def fetch_token(self, code: str, *, code_verifier: str | None = None) -> OAuth2Token:
         """通过授权码获取 `access_token`"""
         json = {
             "client_id": self.client_id,
@@ -48,6 +48,8 @@ class OAuth2(ApiClient):
             "code": code,
             "redirect_uri": self.redirect_uri,
         }
+        if code_verifier is not None:
+            json["code_verifier"] = code_verifier
         result = await self._request_data("POST", "/api/v0/oauth/token", json=json)
         self.token = OAuth2Token.model_validate(result)
         return self.token

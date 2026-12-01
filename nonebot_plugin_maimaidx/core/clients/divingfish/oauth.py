@@ -43,7 +43,7 @@ REVOKE_URL = "/apps"
 EXPIRES_MARGIN = 30
 
 
-def subject_ref(qqid: int) -> str:
+def subject_ref(qqid: str | int) -> str:
     """用户标识摘要，水鱼服务端用它定位授权过的账号"""
     return sha256(f"{dfconfig.divingfish_client_id}:{qqid}".encode()).hexdigest()
 
@@ -63,8 +63,10 @@ def token_subject(access_token: str) -> str | None:
         return None
 
 
-def binding_label(qqid: int) -> str:
+def binding_label(qqid: str | int) -> str:
     """展示在授权页面上的绑定身份，用户凭它确认不是在给别人授权"""
+    if isinstance(qqid, str):
+        return "QQ Bot " + sha256(qqid.encode()).hexdigest()[:10].upper()
     qq = str(qqid)
     if len(qq) <= 4:
         return f"QQ {qq}"
@@ -102,7 +104,7 @@ class DivingFishOAuth(ApiClient):
         self.client_id = dfconfig.divingfish_client_id
         self.client_secret = dfconfig.divingfish_client_secret
 
-    async def device_authorization(self, qqid: int) -> DeviceAuthorization:
+    async def device_authorization(self, qqid: str | int) -> DeviceAuthorization:
         """发起绑定，返回给用户点开的授权链接
 
         顺带丢掉缓存的令牌：绑定到另一个账号后，旧令牌仍会在缓存里存活到过期，
@@ -124,7 +126,7 @@ class DivingFishOAuth(ApiClient):
         )
         return DeviceAuthorization.model_validate(result)
 
-    async def redeem(self, qqid: int, confirmation_code: str) -> AccessToken:
+    async def redeem(self, qqid: str | int, confirmation_code: str) -> AccessToken:
         """用用户发回来的确认码兑换一次令牌
 
         一并送上这个 QQ 的标识，让水鱼比对它和发起绑定时提交的是不是同一个，
@@ -142,7 +144,7 @@ class DivingFishOAuth(ApiClient):
         result = await self._request_data("POST", "/oauth/token", data=data)
         return AccessToken.model_validate(result)
 
-    async def fetch_token(self, qqid: int) -> AccessToken:
+    async def fetch_token(self, qqid: str | int) -> AccessToken:
         """换取代该用户访问的令牌"""
         data = {
             "grant_type": ON_BEHALF_OF_GRANT,
@@ -182,7 +184,7 @@ class DivingFishOAuth(ApiClient):
         raise DivingFishOAuthError
 
 
-async def get_access_token(qqid: int, *, refresh: bool = False) -> str:
+async def get_access_token(qqid: str | int, *, refresh: bool = False) -> str:
     """取该用户的令牌，命中缓存则直接复用
 
     Params:

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from loguru import logger as log  # noqa: F401
 from nonebot import get_driver, get_plugin_config
 from pydantic import BaseModel, field_validator
@@ -12,7 +14,9 @@ driver = get_driver()
 
 
 class BaseConfig(BaseModel):
-    maimaidx_path: str
+    maimaidx_path: str = "data/maimaidx-qq/static"
+    maimaidx_font_path: Path | None = None
+    maimaidx_qq_data_dir: Path = Path("data/maimaidx-qq")
     maimaidx_alias_proxy: bool = False
     maimaidx_alias_push: bool = True
     save_in_memory: bool | None = True

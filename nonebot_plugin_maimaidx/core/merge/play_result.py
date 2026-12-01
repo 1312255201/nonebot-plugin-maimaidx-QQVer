@@ -67,13 +67,14 @@ def lxns_format_result(v: Score) -> PlayedResult:
         level=v.level,
         level_index=v.level_index,
         type=v.type,
-        rating=int(v.dx_rating),
+        rating=int(v.dx_rating or 0),
         achievements=v.achievements,
         fc=v.fc,
         fs=v.fs,
         rate=v.rate,
         dx_score=v.dx_score,
-        level_value=mai.total_level_value_map[f"{song_id}-{v.level_index}"],
+        dx_star=v.dx_star,
+        level_value=getattr(mai, "total_level_value_map", {}).get(f"{song_id}-{v.level_index}", 0),
     )
 
 

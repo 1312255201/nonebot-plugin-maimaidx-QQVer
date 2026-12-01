@@ -1,14 +1,15 @@
-from sqlalchemy import Column, Enum, MetaData
+from sqlalchemy import Column, Enum, MetaData, update
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import Field, SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from ...core.clients.exceptions import UserNotBindError
-from ...resources import data_dir
+from ...config import maiconfig
 from ..clients.lxns.models.oauth import OAuth2Token
 from ..merge.models import ServiceName, Theme
 
-db = data_dir / "user.db"
+db = maiconfig.maimaidx_qq_data_dir / "openid.db"
 
 metadata_user = MetaData()
 
@@ -19,7 +20,9 @@ class UserBase(SQLModel):
 
 
 class User(UserBase, table=True):
-    qqid: int = Field(primary_key=True)
+    __tablename__ = "qq_openid_user"
+
+    qqid: str = Field(primary_key=True)
     friend_code: int | None = Field(default=None)
     access_token: str | None = Field(default=None)
     refresh_token: str | None = Field(default=None)
@@ -33,11 +36,14 @@ engine = create_async_engine(f"sqlite+aiosqlite:///{db!s}", echo=False)
 
 
 async def create_database():
+    db.parent.mkdir(parents=True, exist_ok=True)
     async with engine.begin() as connect:
         await connect.run_sync(metadata_user.create_all)
+        await connect.execute(update(User).where(User.theme.is_(None)).values(theme=Theme.PRISM_PLUS))
+        await connect.execute(update(User).where(User.service.is_(None)).values(service=ServiceName.DIVINGFISH))
 
 
-async def get_user(qqid: int) -> User:
+async def get_user(qqid: str) -> User:
     async with AsyncSession(engine) as session:
         statement = select(User).where(User.qqid == qqid)
         result = await session.exec(statement)
@@ -48,7 +54,7 @@ async def get_user(qqid: int) -> User:
 
 
 async def update_user(
-    qqid: int,
+    qqid: str,
     *,
     friend_code: int | None = None,
     service: ServiceName | None = None,
@@ -65,19 +71,20 @@ async def update_user(
     update_data = {k: v for k, v in update_data.items() if v is not None}
 
     async with AsyncSession(engine) as session:
-        statement = select(User).where(User.qqid == qqid)
-        result = await session.exec(statement)
-        if user := result.first():
-            user.sqlmodel_update(update_data)
+        new_user = {"service": ServiceName.DIVINGFISH, "theme": Theme.PRISM_PLUS, **update_data}
+        statement = insert(User).values(qqid=qqid, **new_user)
+        if update_data:
+            statement = statement.on_conflict_do_update(
+                index_elements=[User.qqid], set_=update_data
+            )
         else:
-            user = User(qqid=qqid)
-            session.add(user)
+            statement = statement.on_conflict_do_nothing(index_elements=[User.qqid])
+        await session.exec(statement)
         await session.commit()
-        await session.refresh(user)
-        return user
+        return (await session.exec(select(User).where(User.qqid == qqid))).one()
 
 
-async def delete_user(qqid: int) -> bool:
+async def delete_user(qqid: str) -> bool:
     async with AsyncSession(engine) as session:
         statement = select(User).where(User.qqid == qqid)
         result = await session.exec(statement)

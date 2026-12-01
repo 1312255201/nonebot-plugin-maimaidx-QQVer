@@ -5,6 +5,7 @@ from ..exceptions import UnknownError, UserNotExistsError
 from ..http import ApiClient
 from .exceptions import (
     DivingFishNotAuthorizedError,
+    DivingFishRecordsAccessDeniedError,
     DivingFishTokenDisableError,
     DivingFishTokenError,
     DivingFishTokenNotFoundError,
@@ -20,13 +21,13 @@ class DivingFishAPI(ApiClient):
     proxy_url = "https://proxy.yuzuchan.site"
     base_url = "https://maimai.diving-fish.com/api/maimaidxprober"
 
-    def __init__(self, qqid: int | None = None, username: str | None = None):
+    def __init__(self, qqid: str | int | None = None, username: str | None = None):
         self.oauth = dfconfig.oauth_enabled and qqid is not None and not username
         super().__init__(base_url=self.base_url)
         self.qqid = qqid
         self._retried = False
         self.json = {}
-        if qqid:
+        if isinstance(qqid, int) and not username:
             self.json["qq"] = qqid
         if username:
             self.json["username"] = username
@@ -40,7 +41,7 @@ class DivingFishAPI(ApiClient):
             raise DivingFishTokenError
         elif resp.status_code == 403:
             if self.oauth:
-                raise DivingFishNotAuthorizedError
+                raise DivingFishRecordsAccessDeniedError
             raise DivingFishUserDisabledQueryError
         elif resp.status_code == 429:
             raise DivingFishTooManyRequestsError
@@ -70,6 +71,8 @@ class DivingFishAPI(ApiClient):
 
     async def _request_oauth(self, method: str, endpoint: str, **kwargs) -> dict | list:
         """代用户请求，令牌由水鱼账号按用户的授权范围签发"""
+        if not self.oauth:
+            raise DivingFishNotAuthorizedError
         self.headers["Authorization"] = f"Bearer {await get_access_token(self.qqid)}"
         return await self._request(method, endpoint, **kwargs)
 
@@ -103,7 +106,10 @@ class DivingFishAPI(ApiClient):
             `UserInfo` b50数据模型
         """
         self.json["b50"] = True
-        result = await self._request_data("POST", "/query/player", json=self.json)
+        request = self._request_oauth if self.oauth else self._request_data
+        if not self.oauth and not ({"qq", "username"} & self.json.keys()):
+            raise DivingFishNotAuthorizedError
+        result = await request("POST", "/query/player", json=self.json)
         return UserInfo.model_validate(result)
 
     async def query_user_records(

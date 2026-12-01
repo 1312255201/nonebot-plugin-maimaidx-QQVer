@@ -121,6 +121,7 @@ celerybeat.pid
 
 # Environments
 .env
+/data/maimaidx-qq/
 .venv
 env/
 venv/

@@ -1,3 +1,54 @@
+# 舞萌 DX 查分 · QQ 官方机器人版
+
+这个 fork 使用 `nonebot-adapter-qq`，支持 QQ 群聊 @机器人和单聊。加载模块名仍是 `nonebot_plugin_maimaidx`。
+
+| 指令 | 用法 |
+| --- | --- |
+| `b50 水鱼用户名` | 查询允许公开查询的水鱼 B50，无需 OAuth |
+| `dfbind` | 获取水鱼授权链接，完成后在原会话发送确认码，也可发 `dfbind 确认码` |
+| `lxbind` | 单聊获取落雪授权链接，完成后在单聊发送 `lxbind 完整回调链接` |
+| `b50` | 查当前数据源下自己的 B50 |
+| `info 799` | 查自己的指定曲目成绩，也可以输入曲名 |
+| `ap50` | 查落雪 AP50，需要配置落雪开发者令牌，并允许第三方读取成绩 |
+| `数据源 0` / `数据源 1` | 切换到水鱼 / 落雪 |
+| `帮助maimaiDX` | 显示上述指令 |
+
+在现有 NoneBot 项目的虚拟环境中安装，下面以 Windows 为例，路径换成服务器上这份 fork 的目录。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "D:\nonebot-plugin-maimaidx-QQVer"
+```
+
+在 **BOT 项目**的 `pyproject.toml` 现有 `[tool.nonebot.plugins]` 下加入：
+
+```toml
+nonebot-plugin-maimaidx-qqver = ["nonebot_plugin_maimaidx"]
+```
+
+测试公开 B50 只需已有的 QQ 机器人配置。本人查分按需要在 BOT 的私有 `.env` 配置查分器凭据：
+
+```dotenv
+DIVINGFISH_CLIENT_ID=水鱼应用ID
+DIVINGFISH_CLIENT_SECRET=水鱼应用密钥
+LX_CLIENT_ID=落雪应用ID
+LX_CLIENT_SECRET=落雪应用密钥
+REDIRECT_URI=https://你的域名/已登记的落雪回调路径
+LXNS_DEV_TOKEN=落雪开发者令牌
+```
+
+水鱼应用需有 `prober.records.read`，落雪应用需有 `read_player`。落雪回调链接需保留 `code` 和 `state` 参数，由用户在 QQ 单聊回填。群聊 OpenID 和单聊 OpenID 分开绑定，在使用查分的场景里发起授权。绑定和数据源保存在 `data/maimaidx-qq/openid.db`。
+
+开启 OAuth 时，可在 BOT 的运行配置里设置 `LOG_LEVEL=WARNING`，避免 NoneBot 把授权回填消息的正文写进日志。
+
+配置 `MAIMAIDX_PATH` 指向原版静态素材的 `static` 目录，可以使用原版 B50 和单曲成绩图。缺少素材时，使用系统或 BOT 素材目录的中文字体生成成绩列表图，也可通过 `MAIMAIDX_FONT_PATH` 指定字体文件。图片发送失败时会回复成绩摘要，若 QQ 返回错误码也会一并显示。服务器无需安装 Chromium。
+
+当前只注册查分及相关绑定指令。下面保留原版文档，供查阅静态素材下载地址等上游信息。
+
+[水鱼 OAuth 文档](https://maimai.diving-fish.com/manual/docs/developer/oauth-api-document/) · [落雪 OAuth 接入指南](https://maimai.lxns.net/docs/oauth-guide)
+
+<details>
+<summary>原版 OneBot 插件说明</summary>
+
 <div align='center'>
 <a><img src='https://raw.githubusercontent.com/Yuri-YuzuChaN/nonebot-plugin-maimaidx/master/favicon.png' width='200px' height='200px' akt='maimaidx'></a>
 
@@ -165,3 +216,5 @@
 MIT
 
 您可以自由使用本项目的代码用于商业或非商业的用途，但必须附带 MIT 授权协议。
+
+</details>

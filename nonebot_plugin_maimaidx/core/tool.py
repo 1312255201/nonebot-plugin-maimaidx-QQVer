@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import aiofiles
-from playwright.async_api import async_playwright
 
 from ..resources import pie_html_file
 
@@ -37,6 +36,8 @@ async def writefile(file: Path, data: Any) -> bool:
 
 
 async def run_chrome_to_base64() -> str:
+    from playwright.async_api import async_playwright
+
     async with async_playwright() as p:
         browers = await p.chromium.launch(headless=True)
         page = await browers.new_page(java_script_enabled=True)

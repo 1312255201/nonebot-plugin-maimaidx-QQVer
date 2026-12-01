@@ -77,6 +77,7 @@ def change_column_width(s: str, len: int) -> str:
 
 class ScoreBaseImage(AssetsImage):
     theme = Theme.PRISM_PLUS
+    b50_tiles = ("basic", "advanced", "expert", "master", "remaster")
 
     def __init__(
         self, image: Image.Image = None, theme: Theme = Theme.PRISM_PLUS
@@ -91,6 +92,12 @@ class ScoreBaseImage(AssetsImage):
 
         self._title_bg = self._themed_image(theme, "title.png")
         self._title_lengthen_bg = self._themed_image(theme, "title_lengthen.png")
+        self._score_sprites: dict[str, Image.Image] = {}
+
+    def _score_sprite(self, filename: str) -> Image.Image:
+        if filename not in self._score_sprites:
+            self._score_sprites[filename] = self._open_image(pic_dir / filename)
+        return self._score_sprites[filename]
 
     def whiledraw(self, data: list[PlayedResult], dx: bool = False, list_y: int = 0):
         gap = 114
@@ -108,21 +115,16 @@ class ScoreBaseImage(AssetsImage):
 
             cover = Image.open(song_chart(info.song_id)).resize((75, 75))
             type_ = Image.open(pic_dir / f"{info.type.upper()}.png").resize((37, 14))
-            if info.rate.islower():
-                rate = Image.open(
-                    pic_dir
-                    / self.theme.value
-                    / f"UI_TTR_Rank_{RANK_MAP[info.rate]}.png"
-                ).resize((63, 28))
-            else:
-                rate = Image.open(
-                    pic_dir / self.theme.value / f"UI_TTR_Rank_{info.rate}.png"
-                ).resize((63, 28))
-
-            self._im.alpha_composite(self._diff_bg[info.level_index], (x, y))
+            tile = self.b50_tiles[info.level_index]
+            self._im.alpha_composite(self._score_sprite(f"b50_score_{tile}.png"), (x, y))
             self._im.alpha_composite(cover, (x + 12, y + 12))
             self._im.alpha_composite(type_, (x + 51, y + 91))
-            self._im.alpha_composite(rate, (x + 92, y + 78))
+            if info.rate:
+                rank = RANK_MAP.get(info.rate, info.rate)
+                rate = self._score_sprite(
+                    f"{self.theme.value}/UI_TTR_Rank_{rank}.png"
+                ).resize((63, 28))
+                self._im.alpha_composite(rate, (x + 92, y + 78))
             if info.fc:
                 fc = Image.open(
                     pic_dir / f"UI_MSS_MBase_Icon_{COMBO_MAP[info.fc]}.png"
@@ -134,11 +136,18 @@ class ScoreBaseImage(AssetsImage):
                 ).resize((34, 34))
                 self._im.alpha_composite(fs, (x + 185, y + 77))
 
-            song = mai.total_list.by_id(info.song_id)
-            dxscore = song.difficulties[info.level_index].dx_score
-            if (dx_star := dx_score(info.dx_score / dxscore * 100)) != 0:
+            catalog = getattr(mai, "total_list", None)
+            song = catalog.by_id(info.song_id) if catalog is not None else None
+            chart = next(
+                (diff for diff in song.difficulties if diff.level_index == info.level_index),
+                None,
+            ) if song is not None else None
+            max_dx_score = chart.dx_score if chart is not None else 0
+            dx_star = dx_score(info.dx_score / max_dx_score * 100) if max_dx_score else info.dx_star
+            if dx_star is not None and 1 <= dx_star <= 5:
+                star = self._score_sprite(f"UI_GAM_Gauge_DXScoreIcon_0{dx_star}.png")
                 self._im.alpha_composite(
-                    self._dx_star_bg[dx_star - 1].resize((47, 26)), (x + 217, y + 80)
+                    star.resize((47, 26)), (x + 217, y + 80)
                 )
 
             self._tb.draw(
@@ -173,17 +182,17 @@ class ScoreBaseImage(AssetsImage):
                 x + 219,
                 y + 65,
                 15,
-                f"{info.dx_score}/{dxscore}",
+                f"{info.dx_score}/{max_dx_score}" if max_dx_score else str(info.dx_score),
                 self._diff_text_color[info.level_index],
                 anchor="mm",
             )
 
-            ds = mai.total_level_value_map[f"{info.song_id}-{info.level_index.value}"]
+            ds = chart.level_value if chart is not None else info.level_value
             self._tb.draw(
                 x + 93,
                 y + 65,
                 15,
-                f"{ds} -> {info.rating}",
+                f"{ds} -> {info.rating}" if ds else f"Ra {info.rating}",
                 self._diff_text_color[info.level_index],
                 anchor="lm",
             )
